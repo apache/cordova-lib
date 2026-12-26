@@ -24,6 +24,7 @@ const prepare = rewire('../../src/cordova/prepare');
 const restore = require('../../src/cordova/restore-util');
 const platforms = require('../../src/platforms/platforms');
 const HooksRunner = require('../../src/hooks/HooksRunner');
+const scriptsFinder = require('../../src/hooks/scriptsFinder');
 const PlatformJson = require('cordova-common').PlatformJson;
 
 const project_dir = '/some/path';
@@ -120,6 +121,30 @@ describe('cordova/prepare', function () {
                     expect(prepare.preparePlatforms).toHaveBeenCalledWith(['android'], '/some/path', jasmine.any(Object));
                 });
             });
+            for (const requested of [[], ['android']]) {
+                it(`should find after_prepare hooks for the prepared platforms when requesting ${JSON.stringify(requested)}`, async function () {
+                    const restored = ['android', 'ios'];
+                    const installed = spyOn(util, 'listPlatforms').and.returnValue([]);
+                    util.isCordova.and.returnValue(project_dir);
+                    util.preProcessOptions.and.callThrough();
+                    spyOn(util, 'findPlugins').and.returnValue([]);
+                    restore.installPlatformsFromConfigXML.and.callFake(async () => {
+                        installed.and.returnValue(restored);
+                    });
+
+                    const hookPlatforms = {};
+                    HooksRunner.prototype.fire.and.callThrough();
+                    spyOn(scriptsFinder, 'getHookScripts').and.callFake((hook, opts) => {
+                        hookPlatforms[hook] = opts.cordova.platforms.slice();
+                        return [];
+                    });
+
+                    await prepare({ platforms: requested });
+
+                    expect(hookPlatforms.before_prepare).toEqual(requested);
+                    expect(hookPlatforms.after_prepare).toEqual(requested.length ? requested : restored);
+                });
+            }
             it('should fire the after_prepare hook and provide platform and path information as arguments', function () {
                 return prepare({ platforms: ['android'] }).then(function () {
                     expect(HooksRunner.prototype.fire).toHaveBeenCalledWith('after_prepare', jasmine.any(Object));
