@@ -54,6 +54,8 @@ function prepare (options) {
                 options.paths = options.platforms.map(function (platform) {
                     return platforms.getPlatformApi(platform).getPlatformInfo().locations.www;
                 });
+                // before_prepare may have populated the hook context before platforms were restored.
+                options.cordova = { ...options.cordova, platforms: options.platforms };
                 return hooksRunner.fire('after_prepare', options);
             });
     });
